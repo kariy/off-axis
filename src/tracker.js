@@ -1,4 +1,4 @@
-import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
+import { FaceLandmarker, HandLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
 
 export async function createFaceTracker(video) {
   const vision = await FilesetResolver.forVisionTasks(
@@ -17,17 +17,37 @@ export async function createFaceTracker(video) {
     outputFacialTransformationMatrixes: true
   });
 
+  const handLandmarker = await HandLandmarker.createFromOptions(vision, {
+    baseOptions: {
+      modelAssetPath:
+        'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+      delegate: 'GPU'
+    },
+    runningMode: 'VIDEO',
+    numHands: 2
+  });
+
   let headPosition = null;
   let faceLandmarks = null;
+  let handsLandmarks = null;
 
   // Estimate distance from face width (average face width ~15cm)
   const AVERAGE_FACE_WIDTH_CM = 15;
 
   function update() {
-    const results = faceLandmarker.detectForVideo(video, performance.now());
+    const timestamp = performance.now();
+    const faceResults = faceLandmarker.detectForVideo(video, timestamp);
+    const handResults = handLandmarker.detectForVideo(video, timestamp);
 
-    if (results.faceLandmarks && results.faceLandmarks.length > 0) {
-      const landmarks = results.faceLandmarks[0];
+    // Process hand landmarks
+    if (handResults.landmarks && handResults.landmarks.length > 0) {
+      handsLandmarks = handResults.landmarks;
+    } else {
+      handsLandmarks = null;
+    }
+
+    if (faceResults.faceLandmarks && faceResults.faceLandmarks.length > 0) {
+      const landmarks = faceResults.faceLandmarks[0];
       faceLandmarks = landmarks;
 
       // Get eye positions (landmarks 33 = right eye inner, 263 = left eye inner)
@@ -68,6 +88,7 @@ export async function createFaceTracker(video) {
 
   return {
     getHeadPosition: () => headPosition,
-    getFaceLandmarks: () => faceLandmarks
+    getFaceLandmarks: () => faceLandmarks,
+    getHandsLandmarks: () => handsLandmarks
   };
 }

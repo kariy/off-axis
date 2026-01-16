@@ -2,6 +2,7 @@ import { createScene } from './scene.js';
 import { createFaceTracker } from './tracker.js';
 import { updateOffAxisProjection } from './projection.js';
 import { createFaceMesh } from './faceMesh.js';
+import { createHandMesh } from './handMesh.js';
 
 const canvas = document.getElementById('canvas');
 const video = document.getElementById('video');
@@ -30,7 +31,10 @@ async function init() {
   // Create face mesh
   const faceMesh = createFaceMesh(scene);
   
-  status.textContent = 'Ready! Move your head around.';
+  // Create hand mesh
+  const handMesh = createHandMesh(scene);
+  
+  status.textContent = 'Ready! Move your head and hands around.';
 
   // Animation loop
   function animate() {
@@ -56,6 +60,10 @@ async function init() {
     if (landmarks) {
       faceMesh.update(landmarks);
     }
+    
+    // Update hand mesh with landmarks
+    const handsLandmarks = tracker.getHandsLandmarks();
+    handMesh.update(handsLandmarks);
 
     renderer.render(scene, camera);
   }

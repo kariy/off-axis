@@ -56,7 +56,7 @@ export function createFaceMesh(scene) {
   lineGeometry.setAttribute('position', new THREE.BufferAttribute(linePositions, 3));
   
   const lineMaterial = new THREE.LineBasicMaterial({
-    color: 0x00ffff,
+    color: 0xffffff,
     linewidth: 1
   });
   
