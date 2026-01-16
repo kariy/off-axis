@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /**
  * Creates an abstract geometric box scene that the viewer is inside of.
@@ -15,8 +16,7 @@ export function createScene(canvas) {
   // Create the geometric box room
   createRoom(scene);
 
-  // Add static center object
-  createCenterObject(scene);
+  // Face mesh will be added from main.js
 
   // Add floating geometric objects
   createFloatingObjects(scene);
@@ -140,31 +140,43 @@ function createRoom(scene) {
 }
 
 function createCenterObject(scene) {
-  const geometry = new THREE.IcosahedronGeometry(40, 1);
+  const loader = new GLTFLoader();
   
-  // Solid inner mesh
-  const solidMaterial = new THREE.MeshPhongMaterial({
-    color: 0x00ffff,
-    emissive: 0x004444,
-    shininess: 100
-  });
-  const solidMesh = new THREE.Mesh(geometry, solidMaterial);
-  solidMesh.position.set(0, 0, -150);
-  scene.add(solidMesh);
-
-  // Wireframe overlay
-  const wireMaterial = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    wireframe: true
-  });
-  const wireMesh = new THREE.Mesh(geometry, wireMaterial);
-  wireMesh.position.set(0, 0, -150);
-  scene.add(wireMesh);
-
-  // Add a point light inside for glow effect
-  const innerLight = new THREE.PointLight(0x00ffff, 1, 200);
-  innerLight.position.set(0, 0, -150);
-  scene.add(innerLight);
+  // Load a human head model
+  loader.load(
+    'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/LeePerrySmith/LeePerrySmith.glb',
+    (gltf) => {
+      const head = gltf.scene.children[0];
+      
+      // Create wireframe material
+      const wireMaterial = new THREE.MeshBasicMaterial({
+        color: 0x00ffff,
+        wireframe: true
+      });
+      
+      head.material = wireMaterial;
+      head.scale.set(3, 3, 3);
+      head.position.set(0, -5, -150);
+      head.rotation.y = Math.PI;
+      
+      scene.add(head);
+      
+      // Add a point light for glow effect
+      const innerLight = new THREE.PointLight(0x00ffff, 1, 200);
+      innerLight.position.set(0, 0, -150);
+      scene.add(innerLight);
+    },
+    undefined,
+    (error) => {
+      console.error('Error loading head model:', error);
+      // Fallback to icosahedron if model fails to load
+      const geometry = new THREE.IcosahedronGeometry(40, 1);
+      const material = new THREE.MeshBasicMaterial({ color: 0x00ffff, wireframe: true });
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(0, 0, -150);
+      scene.add(mesh);
+    }
+  );
 }
 
 function createFloatingObjects(scene) {

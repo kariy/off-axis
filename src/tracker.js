@@ -18,6 +18,7 @@ export async function createFaceTracker(video) {
   });
 
   let headPosition = null;
+  let faceLandmarks = null;
 
   // Estimate distance from face width (average face width ~15cm)
   const AVERAGE_FACE_WIDTH_CM = 15;
@@ -27,6 +28,7 @@ export async function createFaceTracker(video) {
 
     if (results.faceLandmarks && results.faceLandmarks.length > 0) {
       const landmarks = results.faceLandmarks[0];
+      faceLandmarks = landmarks;
 
       // Get eye positions (landmarks 33 = right eye inner, 263 = left eye inner)
       // and nose tip (landmark 1) for stable center point
@@ -65,6 +67,7 @@ export async function createFaceTracker(video) {
   update();
 
   return {
-    getHeadPosition: () => headPosition
+    getHeadPosition: () => headPosition,
+    getFaceLandmarks: () => faceLandmarks
   };
 }

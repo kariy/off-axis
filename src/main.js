@@ -1,6 +1,7 @@
 import { createScene } from './scene.js';
 import { createFaceTracker } from './tracker.js';
 import { updateOffAxisProjection } from './projection.js';
+import { createFaceMesh } from './faceMesh.js';
 
 const canvas = document.getElementById('canvas');
 const video = document.getElementById('video');
@@ -25,6 +26,10 @@ async function init() {
   // Initialize face tracker
   status.textContent = 'Loading face tracker...';
   const tracker = await createFaceTracker(video);
+  
+  // Create face mesh
+  const faceMesh = createFaceMesh(scene);
+  
   status.textContent = 'Ready! Move your head around.';
 
   // Animation loop
@@ -33,6 +38,7 @@ async function init() {
 
     // Get head position from tracker
     const headPos = tracker.getHeadPosition();
+    const landmarks = tracker.getFaceLandmarks();
 
     if (headPos) {
       // Update projection matrix based on head position
@@ -44,6 +50,11 @@ async function init() {
         renderer.domElement.width,
         renderer.domElement.height
       );
+    }
+    
+    // Update face mesh with landmarks
+    if (landmarks) {
+      faceMesh.update(landmarks);
     }
 
     renderer.render(scene, camera);
