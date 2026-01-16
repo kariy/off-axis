@@ -301,7 +301,7 @@ export function createHandMesh(scene) {
   const maxHands = 2;
 
   const handsGroup = new THREE.Group();
-  handsGroup.position.set(0, 0, -15);
+  handsGroup.position.set(0, 0, -5);
   handsGroup.scale.set(40, 40, 40);
   scene.add(handsGroup);
 

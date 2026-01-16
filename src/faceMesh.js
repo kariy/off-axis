@@ -1,6 +1,9 @@
 import * as THREE from 'three';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 
-// Simplified face outline connections for reliable wireframe
+// Face outline connections only (face oval, eyes, eyebrows, nose, lips)
 const FACE_CONNECTIONS = [
   // Face oval
   [10, 338], [338, 297], [297, 332], [332, 284], [284, 251], [251, 389], [389, 356],
@@ -41,29 +44,36 @@ export function createFaceMesh(scene) {
   // Solid points for face surface visualization
   const pointsMaterial = new THREE.PointsMaterial({
     color: 0xffffff,
-    size: 0.008,
+    size: 0.035,
     sizeAttenuation: true
   });
   
   const points = new THREE.Points(pointsGeometry, pointsMaterial);
-  points.position.set(0, 0, -15);
+  points.position.set(0, 0, -5);
   points.scale.set(40, 40, 40);
   scene.add(points);
-  
-  // Create line segments for face wireframe
-  const linePositions = new Float32Array(FACE_CONNECTIONS.length * 2 * 3);
-  const lineGeometry = new THREE.BufferGeometry();
-  lineGeometry.setAttribute('position', new THREE.BufferAttribute(linePositions, 3));
-  
-  const lineMaterial = new THREE.LineBasicMaterial({
+
+  // Create thick line segments for face wireframe using Line2
+  const lineGeometry = new LineGeometry();
+  const initialPositions = new Array(FACE_CONNECTIONS.length * 2 * 3).fill(0);
+  lineGeometry.setPositions(initialPositions);
+
+  const lineMaterial = new LineMaterial({
     color: 0xffffff,
-    linewidth: 1
+    linewidth: 1, // Width in pixels
+    resolution: new THREE.Vector2(window.innerWidth, window.innerHeight)
   });
-  
-  const lines = new THREE.LineSegments(lineGeometry, lineMaterial);
-  lines.position.set(0, 0, -15);
+
+  const lines = new Line2(lineGeometry, lineMaterial);
+  lines.position.set(0, 0, -5);
   lines.scale.set(40, 40, 40);
+  lines.computeLineDistances();
   scene.add(lines);
+
+  // Update resolution on window resize
+  window.addEventListener('resize', () => {
+    lineMaterial.resolution.set(window.innerWidth, window.innerHeight);
+  });
   
   // Add point light
   const light = new THREE.PointLight(0xffffff, 1, 100);
@@ -85,21 +95,18 @@ export function createFaceMesh(scene) {
       pointsGeometry.attributes.position.needsUpdate = true;
       
       // Update line positions
-      const linePos = lineGeometry.attributes.position.array;
+      const linePositions = [];
       for (let i = 0; i < FACE_CONNECTIONS.length; i++) {
         const [a, b] = FACE_CONNECTIONS[i];
         const lmA = landmarks[a];
         const lmB = landmarks[b];
-        
-        linePos[i * 6 + 0] = -(lmA.x - 0.5);
-        linePos[i * 6 + 1] = (lmA.y - 0.5);
-        linePos[i * 6 + 2] = lmA.z * 0.5;
-        
-        linePos[i * 6 + 3] = -(lmB.x - 0.5);
-        linePos[i * 6 + 4] = (lmB.y - 0.5);
-        linePos[i * 6 + 5] = lmB.z * 0.5;
+
+        linePositions.push(
+          -(lmA.x - 0.5), (lmA.y - 0.5), lmA.z * 0.5,
+          -(lmB.x - 0.5), (lmB.y - 0.5), lmB.z * 0.5
+        );
       }
-      lineGeometry.attributes.position.needsUpdate = true;
+      lineGeometry.setPositions(linePositions);
     }
   };
 }

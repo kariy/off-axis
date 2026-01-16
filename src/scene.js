@@ -9,9 +9,12 @@ export function createScene(canvas) {
   renderer.setPixelRatio(window.devicePixelRatio);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0a0a0f);
+  scene.background = new THREE.Color(0x000005);
 
   const camera = new THREE.PerspectiveCamera(60, 1, 1, 1000);
+
+  // Create space background
+  createStarfield(scene);
 
   // Create the geometric box room
   createRoom(scene);
@@ -55,6 +58,106 @@ export function createScene(canvas) {
   animateScene();
 
   return { renderer, scene, camera };
+}
+
+function createStarfield(scene) {
+  // Create stars
+  const starCount = 3000;
+  const starGeometry = new THREE.BufferGeometry();
+  const starPositions = new Float32Array(starCount * 3);
+  const starColors = new Float32Array(starCount * 3);
+  const starSizes = new Float32Array(starCount);
+
+  for (let i = 0; i < starCount; i++) {
+    // Distribute stars in a large sphere around the scene
+    const radius = 400 + Math.random() * 600;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+
+    starPositions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+    starPositions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+    starPositions[i * 3 + 2] = radius * Math.cos(phi) - 200; // Offset toward back
+
+    // Vary star colors slightly (white to blue-ish to yellow-ish)
+    const colorType = Math.random();
+    if (colorType < 0.7) {
+      // White stars
+      starColors[i * 3] = 0.9 + Math.random() * 0.1;
+      starColors[i * 3 + 1] = 0.9 + Math.random() * 0.1;
+      starColors[i * 3 + 2] = 1.0;
+    } else if (colorType < 0.85) {
+      // Blue-ish stars
+      starColors[i * 3] = 0.6 + Math.random() * 0.2;
+      starColors[i * 3 + 1] = 0.7 + Math.random() * 0.2;
+      starColors[i * 3 + 2] = 1.0;
+    } else {
+      // Yellow/orange stars
+      starColors[i * 3] = 1.0;
+      starColors[i * 3 + 1] = 0.8 + Math.random() * 0.2;
+      starColors[i * 3 + 2] = 0.5 + Math.random() * 0.3;
+    }
+
+    // Vary star sizes
+    starSizes[i] = 0.3 + Math.random() * 0.7;
+  }
+
+  starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+  starGeometry.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+  starGeometry.setAttribute('size', new THREE.BufferAttribute(starSizes, 1));
+
+  const starMaterial = new THREE.PointsMaterial({
+    size: 1,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.9,
+    sizeAttenuation: true
+  });
+
+  const stars = new THREE.Points(starGeometry, starMaterial);
+  scene.add(stars);
+
+  // Add some distant nebula clouds
+  createNebulaClouds(scene);
+}
+
+function createNebulaClouds(scene) {
+  const nebulaColors = [
+    new THREE.Color(0x1a0a30), // Deep purple
+    new THREE.Color(0x0a1a30), // Deep blue
+    new THREE.Color(0x300a1a), // Deep red
+  ];
+
+  for (let n = 0; n < 5; n++) {
+    const cloudCount = 200;
+    const cloudGeometry = new THREE.BufferGeometry();
+    const cloudPositions = new Float32Array(cloudCount * 3);
+
+    // Random position for nebula center
+    const centerX = (Math.random() - 0.5) * 800;
+    const centerY = (Math.random() - 0.5) * 600;
+    const centerZ = -500 - Math.random() * 400;
+
+    for (let i = 0; i < cloudCount; i++) {
+      // Cluster particles around center
+      cloudPositions[i * 3] = centerX + (Math.random() - 0.5) * 200;
+      cloudPositions[i * 3 + 1] = centerY + (Math.random() - 0.5) * 150;
+      cloudPositions[i * 3 + 2] = centerZ + (Math.random() - 0.5) * 100;
+    }
+
+    cloudGeometry.setAttribute('position', new THREE.BufferAttribute(cloudPositions, 3));
+
+    const cloudMaterial = new THREE.PointsMaterial({
+      size: 15 + Math.random() * 20,
+      color: nebulaColors[n % nebulaColors.length],
+      transparent: true,
+      opacity: 0.15,
+      sizeAttenuation: true,
+      blending: THREE.AdditiveBlending
+    });
+
+    const cloud = new THREE.Points(cloudGeometry, cloudMaterial);
+    scene.add(cloud);
+  }
 }
 
 function createRectGrid(width, height, divisions, color) {
