@@ -1,43 +1,72 @@
 import * as THREE from 'three';
 
+// Simplified face outline connections for reliable wireframe
+const FACE_CONNECTIONS = [
+  // Face oval
+  [10, 338], [338, 297], [297, 332], [332, 284], [284, 251], [251, 389], [389, 356],
+  [356, 454], [454, 323], [323, 361], [361, 288], [288, 397], [397, 365], [365, 379],
+  [379, 378], [378, 400], [400, 377], [377, 152], [152, 148], [148, 176], [176, 149],
+  [149, 150], [150, 136], [136, 172], [172, 58], [58, 132], [132, 93], [93, 234],
+  [234, 127], [127, 162], [162, 21], [21, 54], [54, 103], [103, 67], [67, 109], [109, 10],
+  // Left eyebrow
+  [66, 105], [105, 63], [63, 70], [70, 46], [46, 53], [53, 52], [52, 65],
+  // Right eyebrow
+  [296, 334], [334, 293], [293, 300], [300, 276], [276, 283], [283, 282], [282, 295],
+  // Left eye
+  [33, 7], [7, 163], [163, 144], [144, 145], [145, 153], [153, 154], [154, 155],
+  [155, 133], [133, 173], [173, 157], [157, 158], [158, 159], [159, 160], [160, 161],
+  [161, 246], [246, 33],
+  // Right eye
+  [263, 249], [249, 390], [390, 373], [373, 374], [374, 380], [380, 381], [381, 382],
+  [382, 362], [362, 398], [398, 384], [384, 385], [385, 386], [386, 387], [387, 388],
+  [388, 466], [466, 263],
+  // Nose
+  [168, 6], [6, 197], [197, 195], [195, 5], [5, 4], [4, 1], [1, 19],
+  [19, 94], [94, 2], [2, 164], [164, 0], [0, 11], [11, 12], [12, 13], [13, 14],
+  [14, 15], [15, 16], [16, 17], [17, 18], [18, 200], [200, 199], [199, 175], [175, 152],
+  // Lips outer
+  [61, 146], [146, 91], [91, 181], [181, 84], [84, 17], [17, 314], [314, 405],
+  [405, 321], [321, 375], [375, 291], [291, 61],
+  // Lips inner
+  [78, 95], [95, 88], [88, 178], [178, 87], [87, 14], [14, 317], [317, 402],
+  [402, 318], [318, 324], [324, 308], [308, 78]
+];
+
 export function createFaceMesh(scene) {
-  const geometry = new THREE.BufferGeometry();
-  
-  // Initialize with empty positions (468 landmarks * 3 components)
+  // Create geometry for face points
+  const pointsGeometry = new THREE.BufferGeometry();
   const positions = new Float32Array(468 * 3);
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geometry.setDrawRange(0, 468);
+  pointsGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   
-  const material = new THREE.PointsMaterial({
-    color: 0x00ffff,
-    size: 0.3,
+  // Solid points for face surface visualization
+  const pointsMaterial = new THREE.PointsMaterial({
+    color: 0xffffff,
+    size: 0.008,
     sizeAttenuation: true
   });
   
-  // Use points instead of mesh for reliability
-  const points = new THREE.Points(geometry, material);
+  const points = new THREE.Points(pointsGeometry, pointsMaterial);
   points.position.set(0, 0, -15);
   points.scale.set(40, 40, 40);
   scene.add(points);
   
-  // Also create line connections for wireframe effect
+  // Create line segments for face wireframe
+  const linePositions = new Float32Array(FACE_CONNECTIONS.length * 2 * 3);
   const lineGeometry = new THREE.BufferGeometry();
-  const linePositions = new Float32Array(468 * 3);
   lineGeometry.setAttribute('position', new THREE.BufferAttribute(linePositions, 3));
   
   const lineMaterial = new THREE.LineBasicMaterial({
     color: 0x00ffff,
-    transparent: true,
-    opacity: 0.5
+    linewidth: 1
   });
   
-  const lines = new THREE.LineLoop(geometry, lineMaterial);
+  const lines = new THREE.LineSegments(lineGeometry, lineMaterial);
   lines.position.set(0, 0, -15);
   lines.scale.set(40, 40, 40);
   scene.add(lines);
   
-  // Add point light for glow
-  const light = new THREE.PointLight(0x00ffff, 1, 100);
+  // Add point light
+  const light = new THREE.PointLight(0xffffff, 1, 100);
   light.position.set(0, 0, -15);
   scene.add(light);
   
@@ -45,18 +74,32 @@ export function createFaceMesh(scene) {
     update: (landmarks) => {
       if (!landmarks) return;
       
-      const positions = geometry.attributes.position.array;
-      
+      // Update point positions
+      const pointPositions = pointsGeometry.attributes.position.array;
       for (let i = 0; i < landmarks.length; i++) {
         const lm = landmarks[i];
-        // Flip X for mirror, center the face, flip Y
-        positions[i * 3] = -(lm.x - 0.5);
-        positions[i * 3 + 1] = (lm.y - 0.5);
-        positions[i * 3 + 2] = lm.z * 0.5;  // Reduce depth exaggeration
+        pointPositions[i * 3] = -(lm.x - 0.5);
+        pointPositions[i * 3 + 1] = (lm.y - 0.5);
+        pointPositions[i * 3 + 2] = lm.z * 0.5;
       }
+      pointsGeometry.attributes.position.needsUpdate = true;
       
-      geometry.attributes.position.needsUpdate = true;
-      geometry.computeVertexNormals();
+      // Update line positions
+      const linePos = lineGeometry.attributes.position.array;
+      for (let i = 0; i < FACE_CONNECTIONS.length; i++) {
+        const [a, b] = FACE_CONNECTIONS[i];
+        const lmA = landmarks[a];
+        const lmB = landmarks[b];
+        
+        linePos[i * 6 + 0] = -(lmA.x - 0.5);
+        linePos[i * 6 + 1] = (lmA.y - 0.5);
+        linePos[i * 6 + 2] = lmA.z * 0.5;
+        
+        linePos[i * 6 + 3] = -(lmB.x - 0.5);
+        linePos[i * 6 + 4] = (lmB.y - 0.5);
+        linePos[i * 6 + 5] = lmB.z * 0.5;
+      }
+      lineGeometry.attributes.position.needsUpdate = true;
     }
   };
 }
