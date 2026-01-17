@@ -28,13 +28,13 @@ async function init() {
   status.textContent = 'Loading face tracker...';
   const tracker = await createFaceTracker(video);
   
-  // Create face mesh
-  const faceMesh = createFaceMesh(scene);
+  // Create face mesh with video texture
+  const faceMesh = createFaceMesh(scene, video);
   
   // Create hand mesh
   const handMesh = createHandMesh(scene);
   
-  status.textContent = 'Ready! Move your head and hands around.';
+  status.textContent = '';
 
   // Animation loop
   function animate() {

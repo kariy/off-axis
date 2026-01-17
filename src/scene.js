@@ -5,8 +5,13 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
  * Creates an abstract geometric box scene that the viewer is inside of.
  */
 export function createScene(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(window.devicePixelRatio);
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: 'high-performance'
+  });
+  // Cap pixel ratio at 2 for performance on high-DPI displays
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x000005);
@@ -61,8 +66,8 @@ export function createScene(canvas) {
 }
 
 function createStarfield(scene) {
-  // Create stars
-  const starCount = 3000;
+  // Create stars (reduced for performance)
+  const starCount = 1500;
   const starGeometry = new THREE.BufferGeometry();
   const starPositions = new Float32Array(starCount * 3);
   const starColors = new Float32Array(starCount * 3);
@@ -127,8 +132,8 @@ function createNebulaClouds(scene) {
     new THREE.Color(0x300a1a), // Deep red
   ];
 
-  for (let n = 0; n < 5; n++) {
-    const cloudCount = 200;
+  for (let n = 0; n < 3; n++) {
+    const cloudCount = 100;
     const cloudGeometry = new THREE.BufferGeometry();
     const cloudPositions = new Float32Array(cloudCount * 3);
 
@@ -324,8 +329,8 @@ function createFloatingObjects(scene) {
     })
   ];
 
-  // Scatter objects throughout the room
-  for (let i = 0; i < 15; i++) {
+  // Scatter objects throughout the room (reduced for performance)
+  for (let i = 0; i < 8; i++) {
     const geom = geometries[i % geometries.length];
     const mat = materials[i % materials.length];
     const mesh = new THREE.Mesh(geom, mat);

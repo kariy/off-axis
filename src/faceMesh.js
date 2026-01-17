@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import Delaunator from 'delaunator';
 
 // Face outline connections only (face oval, eyes, eyebrows, nose, lips)
 const FACE_CONNECTIONS = [
@@ -35,22 +36,55 @@ const FACE_CONNECTIONS = [
   [402, 318], [318, 324], [324, 308], [308, 78]
 ];
 
-export function createFaceMesh(scene) {
-  // Create geometry for face points
+// Will be computed using Delaunay triangulation
+let trianglesComputed = false;
+
+export function createFaceMesh(scene, video) {
+  // Create video texture
+  const videoTexture = new THREE.VideoTexture(video);
+  videoTexture.minFilter = THREE.LinearFilter;
+  videoTexture.magFilter = THREE.LinearFilter;
+  videoTexture.format = THREE.RGBAFormat;
+
+  // Create geometry for textured face mesh
+  const meshGeometry = new THREE.BufferGeometry();
+  const meshPositions = new Float32Array(468 * 3);
+  const meshUvs = new Float32Array(468 * 2);
+  meshGeometry.setAttribute('position', new THREE.BufferAttribute(meshPositions, 3));
+  meshGeometry.setAttribute('uv', new THREE.BufferAttribute(meshUvs, 2));
+
+  // Material with video texture
+  const meshMaterial = new THREE.MeshBasicMaterial({
+    map: videoTexture,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 1.0
+  });
+
+  const faceMesh = new THREE.Mesh(meshGeometry, meshMaterial);
+  faceMesh.position.set(0, 0, -5);
+  faceMesh.scale.set(40, 40, 40);
+  scene.add(faceMesh);
+
+  // Create geometry for face points (overlay)
   const pointsGeometry = new THREE.BufferGeometry();
   const positions = new Float32Array(468 * 3);
   pointsGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  
+
   // Solid points for face surface visualization
   const pointsMaterial = new THREE.PointsMaterial({
     color: 0xffffff,
     size: 0.035,
-    sizeAttenuation: true
+    sizeAttenuation: true,
+    transparent: true,
+    opacity: 0.8,
+    depthTest: false
   });
-  
+
   const points = new THREE.Points(pointsGeometry, pointsMaterial);
   points.position.set(0, 0, -5);
   points.scale.set(40, 40, 40);
+  points.renderOrder = 1;
   scene.add(points);
 
   // Create thick line segments for face wireframe using Line2
@@ -60,30 +94,66 @@ export function createFaceMesh(scene) {
 
   const lineMaterial = new LineMaterial({
     color: 0xffffff,
-    linewidth: 1, // Width in pixels
-    resolution: new THREE.Vector2(window.innerWidth, window.innerHeight)
+    linewidth: 1,
+    resolution: new THREE.Vector2(window.innerWidth, window.innerHeight),
+    transparent: true,
+    opacity: 0.8,
+    depthTest: false
   });
 
   const lines = new Line2(lineGeometry, lineMaterial);
   lines.position.set(0, 0, -5);
   lines.scale.set(40, 40, 40);
   lines.computeLineDistances();
+  lines.renderOrder = 2;
   scene.add(lines);
 
   // Update resolution on window resize
   window.addEventListener('resize', () => {
     lineMaterial.resolution.set(window.innerWidth, window.innerHeight);
   });
-  
+
   // Add point light
   const light = new THREE.PointLight(0xffffff, 1, 100);
   light.position.set(0, 0, -15);
   scene.add(light);
-  
+
   return {
     update: (landmarks) => {
       if (!landmarks) return;
-      
+
+      // Compute Delaunay triangulation on first frame
+      if (!trianglesComputed) {
+        // Create 2D points array for Delaunay (using x, y coordinates)
+        const points2D = [];
+        for (let i = 0; i < landmarks.length; i++) {
+          points2D.push(landmarks[i].x, landmarks[i].y);
+        }
+
+        // Compute Delaunay triangulation
+        const delaunay = new Delaunator(points2D);
+        meshGeometry.setIndex(Array.from(delaunay.triangles));
+        trianglesComputed = true;
+      }
+
+      // Update mesh positions and UVs
+      const meshPos = meshGeometry.attributes.position.array;
+      const meshUv = meshGeometry.attributes.uv.array;
+
+      for (let i = 0; i < landmarks.length; i++) {
+        const lm = landmarks[i];
+        // 3D position
+        meshPos[i * 3] = -(lm.x - 0.5);
+        meshPos[i * 3 + 1] = (lm.y - 0.5);
+        meshPos[i * 3 + 2] = lm.z * 0.5;
+
+        // UV coordinates (flip X to match mirrored webcam)
+        meshUv[i * 2] = 1 - lm.x;
+        meshUv[i * 2 + 1] = 1 - lm.y;
+      }
+      meshGeometry.attributes.position.needsUpdate = true;
+      meshGeometry.attributes.uv.needsUpdate = true;
+
       // Update point positions
       const pointPositions = pointsGeometry.attributes.position.array;
       for (let i = 0; i < landmarks.length; i++) {
@@ -93,7 +163,7 @@ export function createFaceMesh(scene) {
         pointPositions[i * 3 + 2] = lm.z * 0.5;
       }
       pointsGeometry.attributes.position.needsUpdate = true;
-      
+
       // Update line positions
       const linePositions = [];
       for (let i = 0; i < FACE_CONNECTIONS.length; i++) {

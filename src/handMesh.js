@@ -65,8 +65,8 @@ function updateFingerMesh(mesh, landmarks, fingerIndices, radii, toVec) {
   if (!mesh.geometry.attributes.position) return;
 
   const positions = mesh.geometry.attributes.position.array;
-  const tubularSegments = 32;
-  const radialSegments = 12;
+  const tubularSegments = 16;
+  const radialSegments = 8;
 
   // Get landmark positions
   const points = fingerIndices.map(i => toVec(landmarks[i]));
@@ -114,8 +114,8 @@ function updateFingerMesh(mesh, landmarks, fingerIndices, radii, toVec) {
 }
 
 function createForearmGeometry() {
-  const tubularSegments = 24;
-  const radialSegments = 12;
+  const tubularSegments = 12;
+  const radialSegments = 8;
 
   const geometry = new THREE.BufferGeometry();
   const vertexCount = (tubularSegments + 1) * (radialSegments + 1);
@@ -146,8 +146,8 @@ function updateForearmMesh(mesh, landmarks, toVec) {
   if (!mesh.geometry.attributes.position) return;
 
   const positions = mesh.geometry.attributes.position.array;
-  const tubularSegments = 24;
-  const radialSegments = 12;
+  const tubularSegments = 12;
+  const radialSegments = 8;
 
   // Get wrist position
   const wrist = toVec(landmarks[0]);
@@ -336,10 +336,10 @@ export function createHandMesh(scene) {
       forearm: null
     };
 
-    // Create finger tubes
+    // Create finger tubes (reduced segments for performance)
     for (const name of fingerNames) {
-      const tubularSegments = 32;
-      const radialSegments = 12;
+      const tubularSegments = 16;
+      const radialSegments = 8;
 
       // Create tube geometry with proper vertex count
       const fingerGeometry = new THREE.BufferGeometry();
@@ -370,8 +370,8 @@ export function createHandMesh(scene) {
       handsGroup.add(fingerMesh);
       hand.fingers[name] = fingerMesh;
 
-      // Create fingertip cap
-      const tipGeometry = new THREE.SphereGeometry(FINGER_RADII[name][4], 8, 8);
+      // Create fingertip cap (reduced segments for performance)
+      const tipGeometry = new THREE.SphereGeometry(FINGER_RADII[name][4], 6, 6);
       const tipMesh = new THREE.Mesh(tipGeometry, tipMaterial);
       tipMesh.visible = false;
       handsGroup.add(tipMesh);
